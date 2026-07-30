@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Froggy Jumps - Belajar Pecahan Kelas 2 SD</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden; /* Prevent scrolling */
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        /* Animated Water Background */
+        .water-bg {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        .water-bg::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 60%),
+                radial-gradient(circle at 80% 20%, rgba(255,255,255,0.15) 0%, transparent 50%);
+            background-size: 100px 100px, 150px 150px;
+            animation: waterMove 4s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+        @keyframes waterMove {
+            0% { transform: scale(1) translate(0, 0); }
+            100% { transform: scale(1.1) translate(-10px, 10px); }
+        }
+
+        /* Frog & Pad Animations */
+        .frog {
+            transition: all 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 20;
+            filter: drop-shadow(0px 10px 5px rgba(0,0,0,0.4));
+        }
+        .pad {
+            transition: transform 0.2s, background-color 0.3s;
+            z-index: 10;
+        }
+        .pad:active { transform: scale(0.9); }
+        
+        .jump-happy {
+            animation: happyJump 0.6s ease-in-out infinite;
+        }
+        @keyframes happyJump {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-30px) scale(1.1); }
+        }
+
+        .sink-anim {
+            animation: sinkDown 1s forwards cubic-bezier(0.5, 0, 1, 0.5);
+        }
+        @keyframes sinkDown {
+            0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100px) scale(0.5) rotate(45deg); opacity: 0; }
+        }
+
+        .slide-down {
+            animation: slideDownFade 1s forwards;
+        }
+        @keyframes slideDownFade {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(200px); opacity: 0; }
+        }
+
+        .slide-in-top {
+            animation: slideInTop 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes slideInTop {
+            0% { transform: translateY(-200px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Canvas overlay for rain/splashes */
+        #weatherCanvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* Split screen borders */
+        .player-border { border: 2px solid rgba(255,255,255,0.2); }
+    </style>
+</head>
+<body class="text-white w-screen h-screen flex flex-col">
+
+    <!-- Top Global Bar -->
+    <div class="fixed top-0 left-0 w-full p-2 flex justify-between items-center z-50 pointer-events-none">
+        <div class="pointer-events-auto">
+            <button id="btnMenu" class="hidden bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-bold py-2 px-4 rounded-full shadow-lg border-2 border-yellow-200 transition transform hover:scale-105">
+                <i class="fas fa-home"></i> Menu
+            </button>
+        </div>
+        <div class="pointer-events-auto flex gap-2">
+            <button id="btnMute" class="bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-full shadow-lg border-2 border-blue-300 transition">
+                <i class="fas fa-volume-up" id="muteIcon"></i>
+            </button>
+            <button id="btnFullscreen" class="bg-purple-500 hover:bg-purple-600 text-white p-3 rounded-full shadow-lg border-2 border-purple-300 transition">
+                <i class="fas fa-expand"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Weather & Effect Canvas -->
+    <canvas id="weatherCanvas"></canvas>
+
+    <!-- Main Menu Screen -->
+    <div id="mainMenu" class="absolute inset-0 z-40 bg-gradient-to-b from-sky-400 to-blue-600 flex flex-col items-center justify-center p-4">
+        <div class="text-center mb-8">
+            <h1 class="text-5xl md:text-7xl text-yellow-300 drop-shadow-[0_5px_5px_rgba(0,0,0,0.5)] mb-4 animate-bounce">🐸 Froggy Jumps 💦</h1>
+            <p class="text-xl md:text-2xl font-bold text-white drop-shadow-md">Belajar Pecahan - Kelas 2 SD</p>
+        </div>
+        
+        <div class="bg-white/20 p-6 md:p-8 rounded-3xl shadow-2xl backdrop-blur-sm border border-white/30 max-w-lg w-full">
+            <h2 class="text-2xl font-display text-center mb-6">Pilih Mode Bermain:</h2>
+            <div class="flex flex-col gap-4">
+                <button onclick="startGame(1)" class="w-full bg-green-500 hover:bg-green-600 text-white font-display text-xl md:text-2xl py-4 rounded-2xl shadow-[0_6px_0_#166534] active:shadow-[0_0px_0_#166534] active:translate-y-[6px] transition-all">
+                    <i class="fas fa-user"></i> Solo (1 Pemain)
+                </button>
+                <button onclick="startGame(2)" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-display text-xl md:text-2xl py-4 rounded-2xl shadow-[0_6px_0_#9a3412] active:shadow-[0_0px_0_#9a3412] active:translate-y-[6px] transition-all">
+                    <i class="fas fa-user-friends"></i> Duel (2 Pemain)
+                </button>
+                <button onclick="startGame(4)" class="w-full bg-red-500 hover:bg-red-600 text-white font-display text-xl md:text-2xl py-4 rounded-2xl shadow-[0_6px_0_#991b1b] active:shadow-[0_0px_0_#991b1b] active:translate-y-[6px] transition-all">
+                    <i class="fas fa-users"></i> Squad (4 Pemain)
+                </button>
+            </div>
+        </div>
+        
+        <div class="mt-8 text-white text-center max-w-md text-sm md:text-base bg-black/30 p-4 rounded-xl">
+            <p><i class="fas fa-info-circle text-yellow-300"></i> <strong>Cara Main:</strong> Pilih daun dengan jawaban pecahan yang benar. Jika benar katak akan melompat gembira. Jika salah, katak akan tenggelam!</p>
+        </div>
+    </div>
+
+    <!-- Game Board Container (Split screen grid) -->
+    <div id="gameBoard" class="w-full h-full hidden grid">
+        <!-- Player zones will be injected here via JS -->
+    </div>
+
+    <script>
+        // --- DATA MATERI PECAHAN KELAS 2 SD ---
+        const questionBank = [
+            { q: "Satu apel dipotong menjadi dua bagian sama besar. Satu bagian nilainya...", a: "1/2", options: ["1/2", "1/3", "1/4", "2/2"] },
+            { q: "Sebuah pizza dibagi tiga sama besar. Tiap potong bernilai...", a: "1/3", options: ["1/2", "1/3", "1/4", "3/3"] },
+            { q: "Satu kue tart dipotong empat bagian sama besar. Satu bagian adalah...", a: "1/4", options: ["1/2", "1/3", "1/4", "4/4"] },
+            { q: "Pecahan 'Setengah' dilambangkan dengan...", a: "1/2", options: ["1/1", "1/2", "1/3", "1/4"] },
+            { q: "Pecahan 'Sepertiga' dilambangkan dengan...", a: "1/3", options: ["1/2", "1/3", "1/4", "3/1"] },
+            { q: "Pecahan 'Seperempat' dilambangkan dengan...", a: "1/4", options: ["1/4", "1/2", "4/1", "1/3"] },
+            { q: "Gambar persegi dibagi 2, satu bagian diwarnai. Nilai bagian berwarna adalah...", a: "1/2", options: ["1/2", "1/3", "1/4", "2/1"] },
+            { q: "1 dari 4 potongan roti sama besar disebut...", a: "1/4", options: ["1/2", "1/3", "1/4", "1/5"] },
+            { q: "Jika ibu membagi semangka untuk ayah dan adik sama banyak, masing-masing mendapat...", a: "1/2", options: ["1/4", "1/2", "1/3", "1/1"] },
+            { q: "Sebuah tongkat dipotong menjadi 3 bagian yang sama. Satu bagian disebut...", a: "1/3", options: ["1/4", "1/3", "1/2", "3/1"] }
+        ];
+
+        // --- GAME STATE ---
+        let players = [];
+        let numPlayers = 1;
+        let isGameRunning = false;
+        
+        // --- TONE.JS AUDIO SETUP ---
+        let bgmPlayer = null;
+        let sfxSynth = null;
+        let isMuted = false;
+
+        async function initAudio() {
+            if(sfxSynth) return; // Already initialized
+            await Tone.start();
+            
+            // SFX Synth
+            sfxSynth = new Tone.Synth({
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 }
+            }).toDestination();
+
+            // Simple BGM using Tone.Sequence and a basic synth
+            const bgmSynth = new Tone.FMSynth({
+                modulationIndex: 2,
+                envelope: { attack: 0.01, decay: 0.2, sustain: 0.2, release: 0.5 }
+            }).toDestination();
+            bgmSynth.volume.value = -15; // lower volume
+
+            const notes = ["C4", "E4", "G4", "A4", "G4", "E4", "C4", "D4"];
+            bgmPlayer = new Tone.Sequence((time, note) => {
+                bgmSynth.triggerAttackRelease(note, "8n", time);
+            }, notes, "4n");
+            
+            Tone.Transport.bpm.value = 100;
+        }
+
+        function playBGM() {
+            if(isMuted || !bgmPlayer) return;
+            Tone.Transport.start();
+            bgmPlayer.start(0);
+        }
+
+        function stopBGM() {
+            Tone.Transport.stop();
+            if(bgmPlayer) bgmPlayer.stop();
+        }
+
+        function playCorrectSFX() {
+            if(isMuted || !sfxSynth) return;
+            // Happy slide up
+            sfxSynth.triggerAttackRelease("C5", "8n");
+            sfxSynth.frequency.rampTo("G5", 0.1);
+        }
+
+        function playWrongSFX() {
+            if(isMuted || !sfxSynth) return;
+            // Sad slide down
+            sfxSynth.triggerAttackRelease("G3", "4n");
+            sfxSynth.frequency.rampTo("C2", 0.4);
+        }
+
+        // Mute button logic
+        document.getElementById('btnMute').addEventListener('click', () => {
+            isMuted = !isMuted;
+            const icon = document.getElementById('muteIcon');
+            if(isMuted) {
+                icon.className = 'fas fa-volume-mute';
+                Tone.Destination.mute = true;
+            } else {
+                icon.className = 'fas fa-volume-up';
+                Tone.Destination.mute = false;
+                if(isGameRunning) playBGM();
+            }
+        });
+
+        // Fullscreen API logic
+        document.getElementById('btnFullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        });
+
+        const canvas = document.getElementById('weatherCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+        let splashes = [];
+
+        function resizeCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class RainDrop {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * height; // initial random spread
+            }
+            reset() {
+                this.x = Math.random() * width;
+                this.y = -10;
+                this.length = Math.random() * 20 + 10;
+                this.speed = Math.random() * 10 + 15;
+                this.opacity = Math.random() * 0.3 + 0.1;
+            }
+            update() {
+                this.y += this.speed;
+                if (this.y > height) this.reset();
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x, this.y + this.length);
+                ctx.strokeStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
+
+        class Splash {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = Math.random() * 50 + 50;
+                this.opacity = 1;
+                this.speed = Math.random() * 2 + 2;
+            }
+            update() {
+                this.radius += this.speed;
+                this.opacity -= 0.02;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, this.opacity)})`;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        }
+
+        // Initialize Rain
+        for(let i=0; i<100; i++) particles.push(new RainDrop());
+
+        function animateCanvas() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Draw Rain if game is running (adds atmosphere)
+            if(isGameRunning) {
+                particles.forEach(p => { p.update(); p.draw(); });
+            }
+
+            // Draw Splashes
+            splashes = splashes.filter(s => s.opacity > 0);
+            splashes.forEach(s => { s.update(); s.draw(); });
+
+            requestAnimationFrame(animateCanvas);
+        }
+        animateCanvas();
+
+        function createSplash(x, y) {
+            for(let i=0; i<3; i++) {
+                setTimeout(() => {
+                    splashes.push(new Splash(x, y));
+                }, i * 100);
+            }
+        }
+
+        
+        function shuffleArray(array) {
+            let curId = array.length;
+            while (0 !== curId) {
+                let randId = Math.floor(Math.random() * curId);
+                curId -= 1;
+                let tmp = array[curId];
+                array[curId] = array[randId];
+                array[randId] = tmp;
+            }
+            return array;
+        }
+
+        async function startGame(playersCount) {
+            await initAudio(); // Must wait for user interaction to start AudioContext
+            numPlayers = playersCount;
+            players = [];
+            isGameRunning = true;
+            playBGM();
+
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('btnMenu').classList.remove('hidden');
+            const board = document.getElementById('gameBoard');
+            board.classList.remove('hidden');
+            board.innerHTML = '';
+
+            // Set Grid layout based on player count and screen orientation
+            board.className = 'w-full h-full grid';
+            if (numPlayers === 1) {
+                board.classList.add('grid-cols-1');
+            } else if (numPlayers === 2) {
+                board.classList.add('grid-cols-1', 'md:grid-cols-2');
+            } else if (numPlayers === 4) {
+                // Mobile: 2x2 or 1x4 depending on aspect. Let's do 2x2 for mobile, 4x1 for wide desktop
+                board.classList.add('grid-cols-2', 'lg:grid-cols-4');
+            }
+
+            // Create Player Objects & UI
+            const playerColors = ['text-green-400', 'text-yellow-400', 'text-pink-400', 'text-purple-400'];
+            
+            for(let i=0; i<numPlayers; i++) {
+                // Give each player a shuffled set of questions
+                let playerQuestions = shuffleArray([...questionBank]);
+                
+                players.push({
+                    id: i+1,
+                    score: 0,
+                    isAlive: true,
+                    questions: playerQuestions,
+                    currentQIndex: 0,
+                    locked: false // to prevent multiple clicks
+                });
+
+                // Inject HTML for player zone
+                const zone = document.createElement('div');
+                zone.id = `playerZone-${i}`;
+                zone.className = `player-border water-bg relative flex flex-col items-center justify-between p-2 overflow-hidden ${numPlayers > 1 ? 'min-h-[50vh]' : 'h-full'}`;
+                
+                zone.innerHTML = `
+                    <!-- Header: Name & Score -->
+                    <div class="w-full flex justify-between items-start z-30 px-2 pt-12 md:pt-2">
+                        <div class="bg-black/40 rounded-lg px-3 py-1 font-display">
+                            <span class="${playerColors[i]}"><i class="fas fa-user"></i> P${i+1}</span>
+                        </div>
+                        <div class="bg-black/40 rounded-lg px-3 py-1 font-display text-white">
+                            ⭐ <span id="score-${i}">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Question Container -->
+                    <div id="qContainer-${i}" class="z-20 mt-4 w-11/12 max-w-md">
+                        <div class="bg-white text-gray-800 rounded-xl shadow-xl p-4 text-center font-bold text-sm md:text-lg lg:text-xl transform transition-transform" id="question-${i}">
+                            Memuat soal...
+                        </div>
+                    </div>
+
+                    <!-- Lily Pads (Answers) -->
+                    <div id="padsContainer-${i}" class="relative flex-grow w-full flex items-center justify-center z-10 mt-4">
+                        <div class="grid grid-cols-2 gap-4 sm:gap-6 w-full max-w-sm px-4" id="pads-${i}">
+                            <!-- Pads injected by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Frog -->
+                    <div class="relative w-full h-24 sm:h-32 flex justify-center items-end z-30 pb-4">
+                        <div id="frogWrapper-${i}" class="frog text-5xl sm:text-7xl absolute bottom-4">
+                            🐸
+                        </div>
+                    </div>
+                    
+                    <!-- Game Over Overlay -->
+                    <div id="gameOver-${i}" class="absolute inset-0 bg-black/70 z-40 hidden flex-col items-center justify-center p-4 text-center">
+                        <h3 class="text-3xl font-display text-red-500 mb-2">Tenggelam!</h3>
+                        <p class="text-white mb-4">Skor Akhir: <span id="finalScore-${i}" class="font-bold text-yellow-400">0</span></p>
+                        ${numPlayers === 1 ? `<button onclick="location.reload()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-full">Main Lagi</button>` : `<p class="text-gray-300 text-sm">Menunggu pemain lain...</p>`}
+                    </div>
+                `;
+                board.appendChild(zone);
+                
+                // Load first question
+                loadQuestion(i);
+            }
+        }
+
+
+        function loadQuestion(pIndex) {
+            const player = players[pIndex];
+            if(!player.isAlive) return;
+
+            // Check if finished all questions
+            if(player.currentQIndex >= player.questions.length) {
+                showGameOver(pIndex, true);
+                return;
+            }
+
+            const qData = player.questions[player.currentQIndex];
+            
+            // Update UI
+            const qEl = document.getElementById(`question-${pIndex}`);
+            qEl.innerText = qData.q;
+            qEl.parentElement.classList.remove('slide-down');
+            qEl.parentElement.classList.add('slide-in-top');
+            
+            // Reset Frog
+            const frog = document.getElementById(`frogWrapper-${pIndex}`);
+            frog.style.transform = `translate(0px, 0px) scale(1)`; // Reset position
+            frog.className = "frog text-5xl sm:text-7xl absolute bottom-4"; // Reset classes
+
+            // Render Pads
+            const padsContainer = document.getElementById(`pads-${pIndex}`);
+            padsContainer.innerHTML = '';
+            padsContainer.parentElement.classList.remove('slide-down');
+            padsContainer.parentElement.classList.add('slide-in-top');
+
+            // Shuffle options
+            let options = shuffleArray([...qData.options]);
+            
+            options.forEach((opt, idx) => {
+                const pad = document.createElement('button');
+                // Use a green rounded box styled like a lily pad
+                pad.className = `pad relative w-full aspect-square max-h-24 bg-green-500 hover:bg-green-400 border-b-4 border-green-700 rounded-full flex items-center justify-center shadow-lg group`;
+                pad.innerHTML = `
+                    <div class="absolute inset-1 rounded-full border-2 border-green-400/50"></div>
+                    <span class="text-white font-display text-xl sm:text-2xl lg:text-3xl drop-shadow-md z-10 pointer-events-none">${opt}</span>
+                `;
+                
+                // Interaction
+                pad.addEventListener('click', (e) => handleAnswer(pIndex, opt, e.currentTarget));
+                // Touch support
+                pad.addEventListener('touchstart', (e) => {
+                    e.preventDefault(); // Prevent double firing
+                    handleAnswer(pIndex, opt, e.currentTarget);
+                }, {passive: false});
+
+                padsContainer.appendChild(pad);
+            });
+
+            // Unlock player
+            setTimeout(() => { player.locked = false; }, 800); // Wait for slide-in anim
+        }
+
+        function handleAnswer(pIndex, selectedAnswer, padElement) {
+            const player = players[pIndex];
+            if(player.locked || !player.isAlive) return;
+            player.locked = true;
+
+            const qData = player.questions[player.currentQIndex];
+            const isCorrect = selectedAnswer === qData.a;
+            const frog = document.getElementById(`frogWrapper-${pIndex}`);
+            
+            // 1. Calculate Frog Jump Target
+            // Get coordinates relative to the player zone viewport
+            const zone = document.getElementById(`playerZone-${pIndex}`);
+            const padRect = padElement.getBoundingClientRect();
+            const frogRect = frog.getBoundingClientRect();
+            
+            // Calculate translation needed to center frog on pad
+            const deltaX = (padRect.left + padRect.width/2) - (frogRect.left + frogRect.width/2);
+            // We want frog to sit slightly above pad center visually
+            const deltaY = (padRect.top + padRect.height/2 - 20) - (frogRect.top + frogRect.height/2);
+
+            // Trigger jump animation
+            frog.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+
+            setTimeout(() => {
+                // Arrived at pad
+                if(isCorrect) {
+                    processCorrect(pIndex, padElement, frog);
+                } else {
+                    processWrong(pIndex, padElement, frog);
+                }
+            }, 500); // Matches frog CSS transition time
+        }
+
+
+        function processCorrect(pIndex, padElement, frog) {
+            const player = players[pIndex];
+            playCorrectSFX();
+            
+            // Visual feedback
+            padElement.classList.replace('bg-green-500', 'bg-yellow-400');
+            padElement.classList.replace('border-green-700', 'border-yellow-600');
+            frog.classList.add('jump-happy');
+            
+            player.score += 10;
+            document.getElementById(`score-${pIndex}`).innerText = player.score;
+
+            // Wait a bit, then move to next question
+            setTimeout(() => {
+                // Slide down old question and pads
+                document.getElementById(`qContainer-${pIndex}`).classList.add('slide-down');
+                document.getElementById(`padsContainer-${pIndex}`).classList.add('slide-down');
+                
+                // Hide frog temporarily while falling down with pads (illusion)
+                frog.style.opacity = 0;
+
+                setTimeout(() => {
+                    player.currentQIndex++;
+                    loadQuestion(pIndex);
+                    // Fade frog back in is handled inside loadQuestion via reset
+                }, 1000); // wait for slide down to finish
+            }, 1000); // wait for happy jump duration
+        }
+
+        function processWrong(pIndex, padElement, frog) {
+            const player = players[pIndex];
+            playWrongSFX();
+            
+            // Visual feedback
+            padElement.classList.replace('bg-green-500', 'bg-red-500');
+            padElement.classList.replace('border-green-700', 'border-red-700');
+            
+            // Sink animation
+            frog.classList.add('sink-anim');
+            
+            // Create canvas splash effect at frog's screen coordinates
+            const frogRect = frog.getBoundingClientRect();
+            createSplash(frogRect.left + frogRect.width/2, frogRect.top + frogRect.height/2);
+
+            player.isAlive = false;
+
+            setTimeout(() => {
+                showGameOver(pIndex, false);
+                checkGlobalGameOver();
+            }, 1000);
+        }
+
+        function showGameOver(pIndex, isWin) {
+            const player = players[pIndex];
+            const goOverlay = document.getElementById(`gameOver-${pIndex}`);
+            document.getElementById(`finalScore-${pIndex}`).innerText = player.score;
+            
+            if(isWin) {
+                goOverlay.querySelector('h3').innerText = "Hebat! Selesai 🏆";
+                goOverlay.querySelector('h3').className = "text-3xl font-display text-yellow-400 mb-2";
+            }
+            
+            goOverlay.classList.remove('hidden');
+            goOverlay.classList.add('flex');
+        }
+
+        function checkGlobalGameOver() {
+            const anyAlive = players.some(p => p.isAlive && p.currentQIndex < p.questions.length);
+            if(!anyAlive) {
+                stopBGM();
+                // If it's a multiplayer game, show a global restart button somewhere or just rely on individual zones
+                if(numPlayers > 1) {
+                    setTimeout(() => {
+                        // Change "Menunggu pemain lain" to "Main Lagi" button in all zones
+                        players.forEach(p => {
+                            const overlay = document.getElementById(`gameOver-${p.id-1}`);
+                            const waitText = overlay.querySelector('p.text-gray-300');
+                            if(waitText) {
+                                waitText.outerHTML = `<button onclick="location.reload()" class="mt-4 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-full">Main Lagi</button>`;
+                            }
+                        });
+                    }, 1000);
+                }
+            }
+        }
+
+        // Return to menu logic
+        document.getElementById('btnMenu').addEventListener('click', () => {
+            location.reload(); // Simple state reset
+        });
+
+    </script>
+</body>
+</html>
